@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Isle — Survive Five Days</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #0d1b2a; height: 100%; overflow: hidden;
+    font-family: "Trebuchet MS", Verdana, sans-serif; }
+  #wrap { position: relative; width: 960px; height: 600px; margin: 0 auto; }
+  canvas { display: block; width: 960px; height: 600px; background: #274b2d; }
+  .hud { position: absolute; color: #fff; text-shadow: 0 1px 2px #000; user-select: none; }
+  #hud-top { top: 10px; left: 12px; right: 12px; display: flex; gap: 14px; align-items: flex-start;
+    pointer-events: none; }
+  .bar-box { width: 170px; }
+  .bar-label { font-size: 12px; letter-spacing: 1px; margin-bottom: 2px; }
+  .bar { height: 14px; border: 2px solid rgba(255,255,255,.85); border-radius: 7px;
+    background: rgba(0,0,0,.45); overflow: hidden; }
+  .bar > div { height: 100%; }
+  #health-fill { background: #e5484d; width: 100%; }
+  #hunger-fill { background: #f5a524; width: 100%; }
+  #day-box { margin-left: auto; text-align: right; font-size: 14px; line-height: 1.35; }
+  #clock { font-size: 22px; }
+  #inv { position: absolute; top: 10px; right: 12px; margin-top: 64px; text-align: right;
+    font-size: 14px; line-height: 1.5; pointer-events: none; }
+  #inv .slot { background: rgba(0,0,0,.45); border: 2px solid rgba(255,255,255,.7);
+    border-radius: 6px; padding: 2px 8px; margin-bottom: 4px; display: inline-block; min-width: 92px; }
+  #toast { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%);
+    font-size: 16px; color: #ffe9a8; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #hint { position: absolute; left: 12px; bottom: 8px; font-size: 12px; color: rgba(255,255,255,.85);
+    text-shadow: 0 1px 2px #000; pointer-events: none; }
+  #craft { position: absolute; left: 12px; bottom: 30px; display: flex; gap: 6px; }
+  #craft button { font-family: inherit; font-size: 12px; padding: 4px 8px; border-radius: 6px;
+    border: 2px solid rgba(255,255,255,.75); background: rgba(0,0,0,.5); color: #fff; cursor: pointer; }
+  #craft button:disabled { opacity: .45; cursor: default; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; text-align: center; color: #fff; background: rgba(6, 18, 10, .72); }
+  .overlay h1 { font-size: 44px; margin: 0 0 6px; letter-spacing: 2px; color: #ffb347; }
+  .overlay h2 { font-size: 20px; margin: 0 0 14px; font-weight: normal; color: #ffe9a8; }
+  .overlay p { font-size: 14px; line-height: 1.6; margin: 4px 0; max-width: 560px; }
+  .overlay .keys { font-size: 13px; color: #cfe8c9; }
+  .big-btn { margin-top: 18px; font-family: inherit; font-size: 20px; padding: 10px 28px;
+    border-radius: 10px; border: 3px solid #ffb347; background: #b3541e; color: #fff; cursor: pointer; }
+  .big-btn:hover { background: #d2691e; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="960" height="600"></canvas>
+
+  <div id="hud-top" class="hud">
+    <div class="bar-box">
+      <div class="bar-label">❤ HEALTH</div>
+      <div class="bar"><div id="health-fill"></div></div>
+      <div class="bar-label" style="margin-top:6px">🍖 HUNGER</div>
+      <div class="bar"><div id="hunger-fill"></div></div>
+    </div>
+    <div id="day-box">
+      <div id="clock">☀️ Day 1 — Morning</div>
+      <div id="goal">Survive until dawn of Day 6</div>
+      <div id="spear-line">🔪 Spear: not crafted</div>
+    </div>
+  </div>
+
+  <div id="inv" class="hud">
+    <div><span class="slot">🪵 Wood <b id="inv-wood">0</b></span></div>
+    <div><span class="slot">🪨 Stone <b id="inv-stone">0</b></span></div>
+    <div><span class="slot">🫐 Food <b id="inv-food">0</b></span></div>
+    <div><span class="slot">🐺 Wolves beaten <b id="inv-wolves">0</b></span></div>
+  </div>
+
+  <div id="craft">
+    <button id="btn-fire" title="Build a campfire: 5 wood, 3 stone">[1] 🔥 Campfire</button>
+    <button id="btn-shelter" title="Build a shelter: 8 wood, 2 stone">[2] ⛺ Shelter</button>
+    <button id="btn-spear" title="Craft a spear: 3 wood, 2 stone">[3] 🔪 Spear</button>
+    <button id="btn-eat" title="Eat food: +30 hunger">[E] 🍖 Eat</button>
+  </div>
+
+  <div id="toast" class="hud"></div>
+  <div id="hint" class="hud">WASD / arrows — move &nbsp;·&nbsp; Click — chop / mine / pick / attack &nbsp;·&nbsp; E — eat &nbsp;·&nbsp; 1/2/3 — build &nbsp;·&nbsp; P — pause</div>
+
+  <div id="screen-title" class="overlay">
+    <h1>🔥 EMBERFALL ISLE</h1>
+    <h2>A five-day survival game</h2>
+    <p>You wake up alone on a wild island. Gather wood, stone and berries by day.
+       Build a campfire and a shelter before dark — when the sun sets, the wolves come out.</p>
+    <p>Survive until the dawn of <b>Day 6</b> and a rescue boat will find you.</p>
+    <p class="keys">Move: WASD / arrows &nbsp;·&nbsp; Click: gather &amp; fight &nbsp;·&nbsp; E: eat &nbsp;·&nbsp;
+       1: campfire &nbsp;·&nbsp; 2: shelter &nbsp;·&nbsp; 3: spear &nbsp;·&nbsp; P: pause</p>
+    <button class="big-btn" id="btn-start">▶ &nbsp;Start surviving</button>
+  </div>
+
+  <div id="screen-pause" class="overlay hidden">
+    <h1>⏸ PAUSED</h1>
+    <p>The island waits for you.</p>
+    <button class="big-btn" id="btn-resume">▶ &nbsp;Resume</button>
+  </div>
+
+  <div id="screen-over" class="overlay hidden">
+    <h1 id="over-title">💀 YOU DID NOT SURVIVE</h1>
+    <h2 id="over-sub"></h2>
+    <p id="over-stats"></p>
+    <button class="big-btn" id="btn-again">↻ &nbsp;Try again</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
